@@ -353,9 +353,3 @@
 .live-copy { display:flex; align-items:center; gap:5px; padding:0 10px; border:1px solid #32677e; border-radius:9px; color:#8be3ff; background:#112939; font-size:11px; white-space:nowrap; cursor:pointer; }
 .live-copy:hover { background:#1a4154; color:#e1f8ff; }
 .live-copy[aria-disabled="true"] { opacity:.65; cursor:wait; }
-
-/* CARRY 标识叠在英雄头像下沿，参团率独占一行。 */
-.recent-match:has(.recent-match__form) { position: relative; }
-.recent-match .recent-match__form { position:absolute; bottom:1px; left:3px; padding:0 2px; font-size:8px; line-height:11px; }
-.recent-match--compact .recent-match__form { left:1px; font-size:7px; padding:0 1px; }
-.recent-match--compact .recent-match__score { padding-inline:1px; }

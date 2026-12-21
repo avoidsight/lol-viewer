@@ -4,7 +4,7 @@ import type { MatchSummary } from '../../../../shared/domain';
 import { describeQueue } from '../../../../shared/queue';
 import { isBuildItem } from '../../../../shared/items';
 import { rankedMatchForm } from './ranked-form';
-import '../../components/match-score.css';
+import MatchScore from '../../components/MatchScore';
 
 const spells: Record<number, string> = { 1: 'summoner_boost.png', 3: 'summoner_exhaust.png', 4: 'summoner_flash.png', 6: 'summoner_haste.png', 7: 'summoner_heal.png', 11: 'summoner_smite.png', 12: 'summoner_teleport_new.png', 13: 'summonermana.png', 14: 'summonerignite.png', 21: 'summonerbarrier.png', 32: 'summoner_mark.png' };
 function OptionalIcon({ src, label }: { src: string; label: string }) {
@@ -35,7 +35,7 @@ export default function RecentMatch({ match, itemIconPaths = {}, compact = false
       <span className="recent-match__performance">
         {form && <span className="recent-match__honors">
           {form.tier === 'carry' && <span className="recent-match__form" title={form.description}>CARRY</span>}
-          <span className={`recent-match__score match-score ${match.win ? 'is-win' : 'is-loss'}`} data-testid="match-score" title={form.description}>参团{Math.round(match.killParticipation! * 100)}%</span>
+          <MatchScore form={form} win={match.win} className="recent-match__score" />
         </span>}
         <span className="recent-match__stats">
         <span className="recent-match__kda" aria-hidden="true"><b>{match.kills}</b><i>/</i><b>{match.deaths}</b><i>/</i><b>{match.assists}</b></span>

@@ -14,10 +14,10 @@ test('live detail and overview only show custom awards and carry without overflo
       await page.getByRole('button', { name: mode, exact: true }).click();
       const firstRow = page.getByTestId('player-card').first().getByTestId('recent-match').first();
       await expect(firstRow.locator('.recent-match__form')).toHaveText('CARRY');
-      await expect(firstRow.getByTestId('match-score')).toBeVisible();
+      await expect(firstRow.getByTestId('match-score')).toHaveText(/^\d{1,3}$/);
       if (mode === '总览') {
         await firstRow.hover();
-        await expect(page.getByRole('tooltip').getByTestId('match-score')).toBeVisible();
+        await expect(page.getByRole('tooltip').getByTestId('match-score')).toHaveText(/^\d{1,3}$/);
         await page.getByRole('button', { name: '总览', exact: true }).hover();
       }
       for (const width of [1184, 900]) {
