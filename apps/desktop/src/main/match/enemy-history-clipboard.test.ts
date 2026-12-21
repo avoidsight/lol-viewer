@@ -20,10 +20,10 @@ it('formats only enemies, deduplicates samples and removes control/command chara
   enemy.displayName = '/all\n坏名\u202e'; enemy.wins = 999;
   enemy.matches = [{ ...enemy.matches[0], matchId: 'one', win: true, queueId: 420 }, { ...enemy.matches[0], matchId: 'one', win: true, queueId: 420 }, { ...enemy.matches[0], matchId: 'two', win: false, queueId: 450 }];
   const text = enemyHistorySummary(match)!;
-  expect(text).toContain('全部模式'); expect(text).toContain('all坏名：近2场1胜1负');
+  expect(text).toContain('【敌方】'); expect(text).toContain('all坏名1胜1负');
   expect(text).not.toContain('999'); expect(text).not.toMatch(/[\n\u202e]/);
   expect(text).not.toContain(match.players.find(p => p.teamId === 100)!.displayName);
-  match.queueId = 450; expect(enemyHistorySummary(match)).toContain('all坏名：近2场1胜1负');
+  match.queueId = 450; expect(enemyHistorySummary(match)).toContain('all坏名1胜1负');
 });
 it('does not infer enemies or invent unavailable histories', () => {
   const { match } = setup();
@@ -47,11 +47,11 @@ it('copies teammates then enemies once, and never regresses to allies-only', asy
   const partial = { ...match, players: match.players.filter(p => p.teamId === 100) };
   deps.identity.mockResolvedValue({ phase: 'ChampSelect', gameId: '123' });
   expect(await copier.copy(partial)).toBe(true);
-  expect(deps.write.mock.calls[0][0]).toContain('队友近期');
+  expect(deps.write.mock.calls[0][0]).toContain('【队友】');
   expect(await new EnemyHistoryClipboard(db, deps).copy(partial)).toBe(false);
   deps.identity.mockResolvedValue({ phase: 'InProgress', gameId: '123' });
   expect(await copier.copy(match)).toBe(true);
-  expect(deps.write.mock.calls[1][0]).toMatch(/^敌方[^\n]*$/);
+  expect(deps.write.mock.calls[1][0]).toMatch(/^【敌方】[^\n]*$/);
   expect(await copier.copy(partial)).toBe(false);
   expect(await copier.copy(match)).toBe(false);
   expect(deps.write).toHaveBeenCalledTimes(2);
@@ -70,7 +70,7 @@ it('preserves enemy-only copying when own history is unavailable and does not ap
   const { match, deps, copier } = setup();
   const unavailable = { ...match, players: match.players.map(p => p.teamId === 100 ? { ...p, status: 'unavailable' as const, matches: [] } : p) };
   expect(await copier.copy(unavailable)).toBe(true);
-  expect(deps.write.mock.calls[0][0]).not.toContain('队友近期');
+  expect(deps.write.mock.calls[0][0]).not.toContain('【队友】');
   expect(await copier.copy(match)).toBe(false);
   expect(deps.write).toHaveBeenCalledTimes(1);
   expect(await copier.copy(unavailable)).toBe(false);
@@ -94,9 +94,9 @@ it('manual copies ignore auto opt-out but never cross phases or include self', a
   expect(await copier.copy(match, undefined, 'allies')).toBe(true);
   expect(await copier.copy(match, undefined, 'allies')).toBe(true);
   expect(deps.write.mock.calls[0][0]).not.toMatch(/本人|敌方|分/);
-  expect(deps.write.mock.calls[0][0].split('；')).toHaveLength(4);
+  expect(deps.write.mock.calls[0][0].split('｜')).toHaveLength(4);
   deps.identity.mockResolvedValue({ phase: 'Reconnect', gameId: '123' });
   expect(await copier.copy(match, undefined, 'allies')).toBe(false);
   expect(await copier.copy(match, undefined, 'enemies')).toBe(true);
-  expect(deps.write.mock.calls[2][0]).toMatch(/^敌方/);
+  expect(deps.write.mock.calls[2][0]).toMatch(/^【敌方】/);
 });

@@ -31,7 +31,7 @@ test('enemy summary opt-in persists and copy notice is passive; fixture never wr
     await expect(copy).toBeVisible();
     await page.screenshot({ path: '/private/tmp/radar-team-copy.png' });
     await copy.click();
-    await expect.poll(() => app.evaluate(() => (globalThis as any).summary)).toMatch(/^敌方[^分\n]+$/);
+    await expect.poll(() => app.evaluate(() => (globalThis as any).summary)).toMatch(/^【敌方】[^分\n]+$/);
     await expect(page.getByRole('status').filter({ hasText: '对局战绩已复制' })).toBeVisible();
     await expect(copy).toBeFocused();
   } finally { await app.close(); await rm(dir, { recursive: true, force: true }); }

@@ -34,7 +34,7 @@ function teamSummary(match: LiveMatch, side: CopySide): string | undefined {
       .filter(m => { if (seen.has(m.matchId)) return false; seen.add(m.matchId); return true; }).slice(0, 10);
     const name = cleanName(player.championName?.trim() || player.displayName);
     const wins = recent.filter(m => m.win).length;
-    const form = ranked ? rankedForm(recent) : undefined;
+    const form = !own && ranked ? rankedForm(recent) : undefined;
     return { name, recent, wins, form };
   });
   if (!records.some(r => r.recent.length)) return;
@@ -43,12 +43,11 @@ function teamSummary(match: LiveMatch, side: CopySide): string | undefined {
   const leaders = !own && evaluated.length >= 3 ? evaluated.filter(r => r.form!.averageScore >= 70).slice(0, 2) : [];
   if (leaders.length === 2 && leaders[0].form!.averageScore - leaders[1].form!.averageScore >= 8) leaders.pop();
   const lines = records.map(record => {
-    const { name, recent, wins, form } = record;
-    if (!recent.length) return name + '：暂无数据';
-    const carry = form?.carry ? '，' + form.carry + '场CARRY' : '';
-    return (leaders.includes(record) ? '【重点】' : '') + name + '：近' + recent.length + '场' + wins + '胜' + (recent.length - wins) + '负' + carry;
+    const { name, recent, wins } = record;
+    if (!recent.length) return name + '暂无数据';
+    return (leaders.includes(record) ? '★' : '') + name + wins + '胜' + (recent.length - wins) + '负';
   });
-  return (own ? '队友' : '敌方') + '近期' + (ranked ? '排位' : '全部模式') + '：' + lines.join('；');
+  return (own ? '【队友】' : '【敌方】') + lines.join('｜');
 }
 
 export const enemyHistorySummary = (match: LiveMatch) => teamSummary(match, 'enemies');
