@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import type { Lane, PlayerSnapshot } from '../../../../shared/domain';
 import type { LiveMatch, PersonalHistoryTarget } from '../../../../shared/ipc';
 import { isRankedQueue } from '../../../../shared/queue';
+import { copySide } from '../../../../shared/enemy-history';
 import PlayerCard, { HistorySkeleton, unavailableLabels } from './PlayerCard';
 import type { LiveMatchStatus } from './live-match-state';
 import './live-match.css';
@@ -40,6 +41,20 @@ function statusLabel(status: LiveMatchStatus, phase: string | undefined): string
 }
 
 export default function LiveMatchPage({ match, players = [], loadingProgress, notice, showLaneDifferences = true, lifecycleStatus = match ? 'current' : 'waiting', gameflowPhase, onPlayerSelect }: Props) {
+  const side = lifecycleStatus === 'last-match' ? undefined : copySide(gameflowPhase);
+  const [copyState, setCopyState] = useState<'idle' | 'busy' | 'failed'>('idle');
+  useEffect(() => { setCopyState('idle'); }, [side, match?.gameId]);
+  useEffect(() => {
+    if (copyState !== 'failed') return;
+    const timer = setTimeout(() => setCopyState('idle'), 2200);
+    return () => clearTimeout(timer);
+  }, [copyState]);
+  const copyHistory = async () => {
+    if (!side || copyState === 'busy') return;
+    setCopyState('busy');
+    try { setCopyState(await window.lolViewer?.copyTeamHistory?.(side) ? 'idle' : 'failed'); }
+    catch { setCopyState('failed'); }
+  };
   const [viewMode, setViewMode] = useState<'detail' | 'overview'>('detail');
   const [historyScope, setHistoryScope] = useState<LiveHistoryScope>(() =>
     match && isRankedQueue(match.queueId) ? 'ranked' : 'all');
@@ -63,6 +78,10 @@ export default function LiveMatchPage({ match, players = [], loadingProgress, no
         {!oriented && visiblePlayers.length > 0 && <span className="live-match-page__orientation" role="status" aria-label="阵营方向无法确认" title="阵营方向无法确认">?</span>}
       </div>
       {visiblePlayers.length > 0 && <div className="live-match-page__controls">
+      {side && <button type="button" className="live-copy" aria-disabled={copyState === 'busy'} onClick={copyHistory}>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2" /><path d="M15 5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h1" /></svg>
+        {copyState === 'failed' ? '暂无法复制' : side === 'allies' ? '复制队友战绩' : '复制敌方战绩'}
+      </button>}
       <div className="live-match-page__scope" role="group" aria-label="显示方式">
         <button type="button" aria-pressed={viewMode === 'detail'} onClick={() => setViewMode('detail')}>详细</button>
         <button type="button" aria-pressed={viewMode === 'overview'} onClick={() => setViewMode('overview')}>总览</button>

@@ -246,7 +246,11 @@ void app.whenReady().then(() => {
   });
   coordinator = new GameflowCoordinator(async (scope, onPlayer, signal) => {
       if (aramFixtureMode) return createFixtureAramLiveMatch(scope);
-      if (fixtureMode) return createFixtureLiveMatch(scope);
+      if (fixtureMode) {
+        const fixture = createFixtureLiveMatch(scope);
+        clipboardMatch = { ...fixture, gameId: 'fixture-game', localPlayerId: fixture.players[0].playerId };
+        return fixture;
+      }
       const connection = await discoverLcuConnection();
       if (signal.aborted) throw Object.assign(new Error('Live match request cancelled'), { code: 'MATCH_CANCELLED' as const });
       if (!connection) throw new Error('League client is unavailable');
@@ -262,6 +266,7 @@ void app.whenReady().then(() => {
       return match;
   });
   registerMatchIpc({
+    copyTeamHistory: async side => clipboardMatch ? enemyClipboard.copy(clipboardMatch, undefined, side) : false,
     loadLiveMatch: (scope, onPlayer, onError) => coordinator!.loadLiveMatch(scope, onPlayer, onError),
     getLiveRoster: async () => {
       if (aramFixtureMode) return rosterFromMatch(createFixtureAramLiveMatch('all'));
@@ -282,7 +287,7 @@ void app.whenReady().then(() => {
       const identity = await readIdentity();
       // Reuse already-loaded records when entering the game; never resume history fetching.
       if (clipboardMatch && identity.gameId === clipboardMatch.gameId && ['ChampSelect', 'GameStart', 'InProgress', 'Reconnect'].includes(identity.phase)) {
-        await enemyClipboard.copy(clipboardMatch);
+        await enemyClipboard.copy(clipboardMatch, undefined, undefined, identity);
       } else if (identity.connected === false || ['None', 'Lobby', 'EndOfGame'].includes(identity.phase)
         || (identity.gameId && identity.gameId !== clipboardMatch?.gameId)) clipboardMatch = undefined;
       return identity;

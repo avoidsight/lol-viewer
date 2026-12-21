@@ -209,6 +209,7 @@ export class MatchService {
       champSelectFallback
     } = roster;
     checkCancelled(signal);
+    const localPlayerId = local ? String(currentSummoner?.summonerId ?? local.summonerId) : undefined;
     const metadata = Promise.all([
       optionalWithin(Promise.resolve().then(() => { checkCancelled(signal); return this.staticData.getAssetVersion(this.client); }), signal),
       optionalWithin(Promise.resolve().then(() => { checkCancelled(signal); return this.staticData.getItemIconPaths(this.client); }), signal),
@@ -333,14 +334,14 @@ export class MatchService {
       try {
         onPlayer(player);
         completedPlayers.push(player);
-        this.onSnapshot?.({ players: [...completedPlayers], ...(roster.gameId ? { gameId: roster.gameId } : {}), localTeamId, queueId, modeName, positionOrderReliable });
+        this.onSnapshot?.({ players: [...completedPlayers], ...(roster.gameId ? { gameId: roster.gameId } : {}), localPlayerId, localTeamId, queueId, modeName, positionOrderReliable });
       } catch {
         // A stale or faulty renderer listener must not affect match loading.
       }
       return player;
     }, signal);
     checkCancelled(signal);
-    return { players, ...(roster.gameId ? { gameId: roster.gameId } : {}), localTeamId, queueId, modeName, positionOrderReliable };
+    return { players, ...(roster.gameId ? { gameId: roster.gameId } : {}), localPlayerId, localTeamId, queueId, modeName, positionOrderReliable };
   }
 
   private async loadRoster(signal?: AbortSignal): Promise<LoadedRoster> {

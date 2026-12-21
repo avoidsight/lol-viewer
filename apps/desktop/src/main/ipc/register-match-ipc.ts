@@ -1,3 +1,4 @@
+import { COPY_TEAM_HISTORY, type CopySide } from '../../shared/enemy-history';
 import { ipcMain, type IpcMainInvokeEvent } from 'electron';
 import { z } from 'zod';
 import type { PlayerSnapshot, QueueScope } from '../../shared/domain';
@@ -15,6 +16,7 @@ async function diagnosed<T>(operation: DiagnosticOperation, action: () => Promis
 }
 
 export interface LiveMatchLoader {
+  copyTeamHistory?(side: CopySide): Promise<boolean>;
   loadLiveMatch(scope: QueueScope, onPlayer: (player: PlayerSnapshot) => void, onError?: (diagnostic: Diagnostic) => void): Promise<LiveMatch>;
   getLiveRoster(): Promise<LiveRoster>;
   retry?(): void;
@@ -24,6 +26,10 @@ export interface LiveMatchLoader {
 }
 
 export function registerMatchIpc(service: LiveMatchLoader): void {
+  ipcMain.handle(COPY_TEAM_HISTORY, (event, input: unknown) => {
+    assertAuthorizedRenderer(event);
+    return service.copyTeamHistory?.(z.enum(['allies', 'enemies']).parse(input)) ?? false;
+  });
   ipcMain.handle(GAMEFLOW_PHASE_GET_CHANNEL, async (event: IpcMainInvokeEvent) => {
     assertAuthorizedRenderer(event);
     return diagnosed('phase', async () => { const phase = gameflowPhaseSchema.parse(await service.getGameflowPhase()); diagnosticPhase(phase); return phase; });

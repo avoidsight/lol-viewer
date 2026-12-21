@@ -10,12 +10,12 @@ test('enemy summary opt-in persists and copy notice is passive; fixture never wr
     // Stub writer so this test never reads or overwrites the host clipboard.
     await app.evaluate(({ clipboard }) => {
       (globalThis as any).testClipboardWrites = 0;
-      clipboard.writeText = () => { (globalThis as any).testClipboardWrites++; };
+      clipboard.writeText = text => { (globalThis as any).summary = text; (globalThis as any).testClipboardWrites++; };
     });
     const page = await app.firstWindow();
     await page.setViewportSize({ width: 1184, height: 735 });
     await page.getByRole('tab', { name: '设置' }).click();
-    const toggle = page.getByRole('switch', { name: /自动复制双方战绩/ });
+    const toggle = page.getByRole('switch', { name: /自动复制战绩/ });
     await expect(toggle).not.toBeChecked();
     await toggle.click();
     await expect(toggle).toBeChecked();
@@ -27,8 +27,12 @@ test('enemy summary opt-in persists and copy notice is passive; fixture never wr
     await page.getByRole('tab', { name: '对战信息' }).click();
     await expect(page.getByTestId('player-card')).toHaveCount(10);
     expect(await app.evaluate(() => (globalThis as any).testClipboardWrites)).toBe(0);
-    await app.evaluate(({ BrowserWindow }) => { BrowserWindow.getAllWindows()[0].webContents.send('match:enemy-history-copied'); });
+    const copy = page.getByRole('button', { name: '复制敌方战绩' });
+    await expect(copy).toBeVisible();
+    await page.screenshot({ path: '/private/tmp/radar-team-copy.png' });
+    await copy.click();
+    await expect.poll(() => app.evaluate(() => (globalThis as any).summary)).toMatch(/^敌方[^分\n]+$/);
     await expect(page.getByRole('status').filter({ hasText: '对局战绩已复制' })).toBeVisible();
-    await expect(page.getByRole('tab', { name: '对战信息' })).toBeFocused();
+    await expect(copy).toBeFocused();
   } finally { await app.close(); await rm(dir, { recursive: true, force: true }); }
 });

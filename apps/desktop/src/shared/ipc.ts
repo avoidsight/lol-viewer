@@ -163,6 +163,7 @@ export const playerSnapshotSchema: z.ZodType<PlayerSnapshot> = z.object({
 }).strict();
 
 export const liveMatchSchema = z.object({
+  localPlayerId: z.string().optional(),
   players: z.array(playerSnapshotSchema).length(10),
   gameId: z.string().min(1).optional(),
   localTeamId: z.number().int().nullable().optional(),
@@ -231,6 +232,7 @@ export type ChampionCatalogEntry = z.infer<typeof championCatalogEntrySchema>;
 export type ChampionDetails = z.infer<typeof championDetailsSchema>;
 
 export interface LiveMatch {
+  localPlayerId?: string;
   players: PlayerSnapshot[];
   gameId?: string;
   localTeamId?: number | null;
@@ -253,6 +255,7 @@ export interface LolViewerApi {
   installUpdate?: (version: string) => Promise<import('./updates').UpdateDownloadState>;
   getUpdateDownloadState?: () => Promise<import('./updates').UpdateDownloadState>;
   onUpdateDownloadState?: (callback: (state: import('./updates').UpdateDownloadState) => void) => () => void;
+  copyTeamHistory?: (side: import("./enemy-history").CopySide) => Promise<boolean>;
   onEnemyHistoryCopied?: (callback: () => void) => () => void;
   getDonationConfig?: () => Promise<import('./donation').DonationConfig>;
   getDonationImage?: () => Promise<string | null>;

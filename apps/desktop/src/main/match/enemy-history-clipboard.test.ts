@@ -8,7 +8,8 @@ const databases: Database.Database[] = [];
 afterEach(() => { databases.splice(0).forEach(db => db.close()); });
 function setup() {
   const db = new Database(':memory:'); databases.push(db); migrateDatabase(db);
-  const match = { ...createFixtureLiveMatch('all'), gameId: '123', localTeamId: 100 };
+  const fixture = createFixtureLiveMatch('all');
+  const match = { ...fixture, localPlayerId: fixture.players[0].playerId, gameId: '123', localTeamId: 100 };
   const deps = { enabled: vi.fn(() => true), identity: vi.fn(async () => ({ phase: 'InProgress', gameId: '123' })), write: vi.fn(), notify: vi.fn() };
   return { db, match, deps, copier: new EnemyHistoryClipboard(db, deps) };
 }
@@ -41,16 +42,16 @@ it('copies once across parallel loads and service recreation, then copies the ne
   match.gameId = '124'; deps.identity.mockResolvedValue({ phase: 'InProgress', gameId: '124' });
   expect(await copier.copy(match)).toBe(true); expect(deps.write).toHaveBeenCalledTimes(2);
 });
-it('copies allies first then both teams once, and never regresses to allies-only', async () => {
+it('copies teammates then enemies once, and never regresses to allies-only', async () => {
   const { db, match, deps, copier } = setup();
   const partial = { ...match, players: match.players.filter(p => p.teamId === 100) };
   deps.identity.mockResolvedValue({ phase: 'ChampSelect', gameId: '123' });
   expect(await copier.copy(partial)).toBe(true);
-  expect(deps.write.mock.calls[0][0]).toContain('己方近期');
+  expect(deps.write.mock.calls[0][0]).toContain('队友近期');
   expect(await new EnemyHistoryClipboard(db, deps).copy(partial)).toBe(false);
   deps.identity.mockResolvedValue({ phase: 'InProgress', gameId: '123' });
   expect(await copier.copy(match)).toBe(true);
-  expect(deps.write.mock.calls[1][0]).toContain('\n');
+  expect(deps.write.mock.calls[1][0]).toMatch(/^敌方[^\n]*$/);
   expect(await copier.copy(partial)).toBe(false);
   expect(await copier.copy(match)).toBe(false);
   expect(deps.write).toHaveBeenCalledTimes(2);
@@ -65,13 +66,13 @@ it('disabled, stale, ended or aborted requests never overwrite clipboard', async
   deps.identity.mockImplementation(async () => { controller.abort(); return { phase: 'InProgress', gameId: '123' }; });
   expect(await copier.copy(match, controller.signal)).toBe(false); expect(deps.write).not.toHaveBeenCalled();
 });
-it('preserves enemy-only copying when own history is unavailable and later upgrades to both', async () => {
+it('preserves enemy-only copying when own history is unavailable and does not append allies', async () => {
   const { match, deps, copier } = setup();
   const unavailable = { ...match, players: match.players.map(p => p.teamId === 100 ? { ...p, status: 'unavailable' as const, matches: [] } : p) };
   expect(await copier.copy(unavailable)).toBe(true);
-  expect(deps.write.mock.calls[0][0]).not.toContain('己方近期');
-  expect(await copier.copy(match)).toBe(true);
-  expect(deps.write.mock.calls[1][0]).toContain('己方近期');
+  expect(deps.write.mock.calls[0][0]).not.toContain('队友近期');
+  expect(await copier.copy(match)).toBe(false);
+  expect(deps.write).toHaveBeenCalledTimes(1);
   expect(await copier.copy(unavailable)).toBe(false);
 });
 it('rechecks opt-out after await and isolates clipboard failures', async () => {
@@ -82,4 +83,20 @@ it('rechecks opt-out after await and isolates clipboard failures', async () => {
   deps.write.mockImplementationOnce(() => { throw new Error('clipboard unavailable'); });
   expect(await copier.copy(match)).toBe(false); expect(deps.notify).not.toHaveBeenCalled();
   expect(await copier.copy(match)).toBe(true);
+});
+
+it('manual copies ignore auto opt-out but never cross phases or include self', async () => {
+  const {match, deps, copier} = setup();
+  deps.enabled.mockReturnValue(false);
+  deps.identity.mockResolvedValue({ phase: 'ChampSelect', gameId: '123' });
+  match.players[0].championName = '本人';
+  expect(await copier.copy(match, undefined, 'enemies')).toBe(false);
+  expect(await copier.copy(match, undefined, 'allies')).toBe(true);
+  expect(await copier.copy(match, undefined, 'allies')).toBe(true);
+  expect(deps.write.mock.calls[0][0]).not.toMatch(/本人|敌方|分/);
+  expect(deps.write.mock.calls[0][0].split('；')).toHaveLength(4);
+  deps.identity.mockResolvedValue({ phase: 'Reconnect', gameId: '123' });
+  expect(await copier.copy(match, undefined, 'allies')).toBe(false);
+  expect(await copier.copy(match, undefined, 'enemies')).toBe(true);
+  expect(deps.write.mock.calls[2][0]).toMatch(/^敌方/);
 });

@@ -2,7 +2,7 @@ import { contextBridge, ipcRenderer } from 'electron';
 import { z } from 'zod';
 import { DIAGNOSTICS_EXPORT, LIVE_DIAGNOSTIC, diagnosticExportSchema, liveDiagnosticEventSchema, type Diagnostic } from '../shared/diagnostics';
 import { UPDATE_CANCEL, UPDATE_CHECK, UPDATE_DOWNLOAD, UPDATE_INSTALL, UPDATE_STATE, UPDATE_STATUS, updateDownloadSchema, updateSchema, versionSchema, type UpdateDownloadState } from '../shared/updates';
-import { ENEMY_HISTORY_COPIED_CHANNEL } from '../shared/enemy-history';
+import { COPY_TEAM_HISTORY, type CopySide, ENEMY_HISTORY_COPIED_CHANNEL } from '../shared/enemy-history';
 import { DONATION_CONFIG_CHANNEL, DONATION_IMAGE_CHANNEL, donationConfigSchema, donationImageSchema } from '../shared/donation';
 import { FEEDBACK_CONTEXT_CHANNEL, FEEDBACK_SUBMIT_CHANNEL, feedbackContextSchema, feedbackInputSchema, feedbackResultSchema, type FeedbackInput } from '../shared/feedback';
 import type { PersonalHistorySnapshot, PlayerSnapshot, QueueScope } from '../shared/domain';
@@ -79,6 +79,7 @@ const api: LolViewerApi = Object.freeze({
     ipcRenderer.on(UPDATE_STATE, handler);
     return () => { ipcRenderer.removeListener(UPDATE_STATE, handler); };
   },
+  copyTeamHistory: async (side: CopySide) => await ipcRenderer.invoke(COPY_TEAM_HISTORY, side) === true,
   onEnemyHistoryCopied: (callback: () => void) => {
     const listener = () => callback();
     ipcRenderer.on(ENEMY_HISTORY_COPIED_CHANNEL, listener);

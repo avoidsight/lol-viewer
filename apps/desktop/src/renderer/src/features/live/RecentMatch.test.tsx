@@ -38,17 +38,17 @@ describe('live history detail row', () => {
     expect(screen.getByRole('img', { name: '装备 3071' })).toBeVisible();
     expect(screen.queryByRole('img', { name: '装备 3053' })).not.toBeInTheDocument();
   });
-  it.each([true, false])('shows independent score and carry, never MVP/SVP (compact=%s)', compact => {
+  it.each([true, false])('shows participation and carry, never MVP/SVP (compact=%s)', compact => {
     const data = { ...match, killParticipation: .7, teamDamageShare: .35, teamDamageTakenShare: .3 };
     const { rerender } = render(<ol><RecentMatch compact={compact} match={{ ...data, performanceAward: 'MVP' }} /></ol>);
     expect(screen.queryByText('MVP')).toBeNull();
     expect(screen.getByText('CARRY')).toBeVisible();
-    expect(screen.getByTestId('match-score')).toHaveAttribute('title', expect.stringContaining('非官方'));
+    expect(screen.getByTestId('match-score')).toHaveAttribute('title', expect.stringContaining('参团70%'));
     expect(screen.getByTestId('match-score').parentElement).toHaveClass('recent-match__honors');
     expect(screen.getByTestId('match-score')).toHaveClass('is-win');
     rerender(<ol><RecentMatch compact={compact} match={{ ...data, win: false, performanceAward: 'SVP', kills: 1, assists: 0, deaths: 5, killParticipation: .1, teamDamageShare: .05, teamDamageTakenShare: .05 }} /></ol>);
     expect(screen.queryByText('SVP')).toBeNull(); expect(screen.queryByText('CARRY')).toBeNull();
-    expect(screen.getByTestId('match-score')).toHaveTextContent('0');
+    expect(screen.getByTestId('match-score')).toHaveTextContent('参团10%');
     expect(screen.getByTestId('match-score')).toHaveClass('is-loss');
     rerender(<ol><RecentMatch compact={compact} match={match} /></ol>);
     expect(screen.queryByTestId('match-score')).toBeNull();
