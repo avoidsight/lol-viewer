@@ -99,7 +99,7 @@ it('manual copies ignore auto opt-out but never cross phases or include self', a
   expect(await copier.copy(match, undefined, 'allies')).toBe(true);
   expect(await copier.copy(match, undefined, 'allies')).toBe(true);
   expect(deps.write.mock.calls[0][0]).not.toMatch(/本人|敌方/);
-  expect(deps.write.mock.calls[0][0]).toContain('剑姬5胜0负 均15.9分');
+  expect(deps.write.mock.calls[0][0]).toContain('剑姬5胜0负（15.9分）');
   expect(deps.write.mock.calls[0][0].split('｜')).toHaveLength(4);
   deps.identity.mockResolvedValue({ phase: 'Reconnect', gameId: '123' });
   expect(await copier.copy(match, undefined, 'allies')).toBe(false);

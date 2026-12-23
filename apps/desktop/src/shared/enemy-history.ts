@@ -45,7 +45,7 @@ function teamSummary(match: LiveMatch, side: CopySide): string | undefined {
   const lines = records.map(record => {
     const { name, recent, wins, form } = record;
     if (!recent.length) return name + '暂无数据';
-    const rating = form ? ` 均${(Math.round(form.averageRating * 10) / 10).toFixed(1)}分` : '';
+    const rating = form ? `（${(Math.round(form.averageRating * 10) / 10).toFixed(1)}分）` : '';
     return (leaders.includes(record) ? '★' : '') + name + wins + '胜' + (recent.length - wins) + '负' + rating;
   });
   return (own ? '【队友】' : '【敌方】') + lines.join('｜');
