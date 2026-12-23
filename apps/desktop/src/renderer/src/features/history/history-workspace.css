@@ -61,3 +61,5 @@
 .history-detail__skeleton i { height: 34px; }
 @keyframes history-detail-pulse { to { opacity: .4; } }
 @media (prefers-reduced-motion: reduce) { .history-detail__skeleton i, .history-detail__skeleton span { animation: none; } }
+
+.history-list-row__score.match-score { margin-left:5px; padding:1px 4px; font-size:10px; vertical-align:middle; }

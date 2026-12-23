@@ -35,7 +35,7 @@ export default function RecentMatch({ match, itemIconPaths = {}, compact = false
       <span className="recent-match__performance">
         {form && <span className="recent-match__honors">
           {form.tier === 'carry' && <span className="recent-match__form" title={form.description}>CARRY</span>}
-          <MatchScore form={form} win={match.win} className="recent-match__score" />
+          <MatchScore form={form} className="recent-match__score" />
         </span>}
         <span className="recent-match__stats">
         <span className="recent-match__kda" aria-hidden="true"><b>{match.kills}</b><i>/</i><b>{match.deaths}</b><i>/</i><b>{match.assists}</b></span>

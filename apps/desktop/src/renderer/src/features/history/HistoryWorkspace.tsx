@@ -1,3 +1,5 @@
+import MatchScore from '../../components/MatchScore';
+import { rankedMatchForm } from '../../../../shared/ranked-form';
 import { useEffect, useRef, useState } from 'react';
 import type { MatchParticipantSummary, MatchSummary, PersonalHistorySnapshot } from '../../../../shared/domain';
 import type { PersonalHistoryTarget, PersonalMatchDetail } from '../../../../shared/ipc';
@@ -89,7 +91,7 @@ export default function HistoryWorkspace({ matches, snapshot, active = true, get
       <header><h2>最近战绩</h2><span>{matches.length} 场</span></header>
       <div className="history-browser__list">
         {visible.map(match => <button key={match.matchId} data-testid="personal-match" className={`history-list-row ${match.win ? 'is-win' : 'is-loss'}`} aria-pressed={selected?.matchId === match.matchId} onClick={() => setSelectedId(match.matchId)}>
-          <img src={icon(match.championId)} alt={`英雄 ${match.championId}`} /><span><strong>{match.remake ? '重开' : match.win ? '胜利' : '失败'}</strong><small>{describeQueue(match.queueId)}</small></span>
+          <img src={icon(match.championId)} alt={`英雄 ${match.championId}`} /><span><span><strong>{match.remake ? '重开' : match.win ? '胜利' : '失败'}</strong><MatchScore form={rankedMatchForm(match)} className="history-list-row__score" /></span><small>{describeQueue(match.queueId)}</small></span>
           <span className="history-list-row__right"><b>{match.kills} / <em>{match.deaths}</em> / {match.assists}</b><small>{date(match.endedAt)}</small></span>
         </button>)}
         {!matches.length && <p className="personal-history__empty-filter" role="status">没有符合当前筛选的对局</p>}

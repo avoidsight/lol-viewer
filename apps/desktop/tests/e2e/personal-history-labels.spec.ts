@@ -11,6 +11,8 @@ test('history master detail paginates, selects and opens players', async () => {
     await expect(rows).toHaveCount(10);
     await expect(detail.locator('.history-detail__heading')).toHaveCount(0);
     await expect(detail.getByText('总 KDA', { exact: false }).first()).toContainText('36 / 19 / 42');
+    await expect(rows.nth(2).getByTestId('match-score')).toHaveText('15.9');
+    await expect(rows.nth(1).getByTestId('match-score')).toHaveCount(0);
     await rows.nth(2).click();
     await expect(detail).toContainText('对局 ID · fixture-personal-2');
     await expect(detail.getByRole('row')).toHaveCount(12);

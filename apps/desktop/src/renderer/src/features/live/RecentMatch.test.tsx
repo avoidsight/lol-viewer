@@ -45,11 +45,11 @@ describe('live history detail row', () => {
     expect(screen.getByText('CARRY')).toBeVisible();
     expect(screen.getByTestId('match-score')).toHaveAttribute('title', expect.stringContaining('非官方'));
     expect(screen.getByTestId('match-score').parentElement).toHaveClass('recent-match__honors');
-    expect(screen.getByTestId('match-score')).toHaveClass('is-win');
+    expect(screen.getByTestId('match-score')).toHaveTextContent(/^\d{1,2}\.\d$/);
     rerender(<ol><RecentMatch compact={compact} match={{ ...data, win: false, performanceAward: 'SVP', kills: 1, assists: 0, deaths: 5, killParticipation: .1, teamDamageShare: .05, teamDamageTakenShare: .05 }} /></ol>);
     expect(screen.queryByText('SVP')).toBeNull(); expect(screen.queryByText('CARRY')).toBeNull();
-    expect(screen.getByTestId('match-score')).toHaveTextContent(/^0$/);
-    expect(screen.getByTestId('match-score')).toHaveClass('is-loss');
+    expect(screen.getByTestId('match-score')).toHaveTextContent(/^3\.0$/);
+    expect(screen.getByTestId('match-score')).toHaveAttribute('data-tone', 'low');
     rerender(<ol><RecentMatch compact={compact} match={match} /></ol>);
     expect(screen.queryByTestId('match-score')).toBeNull();
   });

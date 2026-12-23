@@ -1,3 +1,8 @@
 .match-score { display:inline-block; padding:2px 6px; border-radius:5px; font-size:12px; font-weight:650; font-variant-numeric:tabular-nums; line-height:1.2; text-align:center; white-space:nowrap; }
-.match-score.is-win { color:#32647d; background:#dfedf5; }
-.match-score.is-loss { color:#934f56; background:#f4e2e2; }
+.match-score[data-tone="low"] { color:#464b54; background:#e0e2e6; }
+.match-score[data-tone="fair"] { color:#41566d; background:#dbe4ef; }
+.match-score[data-tone="normal"] { color:#174f98; background:#cde5ff; }
+.match-score[data-tone="good"] { color:#075e70; background:#b7f2fa; }
+.match-score[data-tone="excellent"] { color:#116041; background:#bdf4d6; }
+.match-score[data-tone="carry"] { color:#704200; background:#ffe099; }
+.match-score[data-tone="extreme"] { color:#812509; background:#ffb59d; }
