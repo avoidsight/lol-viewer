@@ -26,11 +26,27 @@ describe('uniform ranked scoring', () => {
     expect(rankedMatchForm(games(1)[0])?.score).toBeCloseTo(61.25);
     expect(rankedMatchForm(games(1)[0])?.tier).toBe('normal');
   });
-  it('classifies at 75 without rounding before comparison', () => {
-    const base = games(1, { ...strong, teamDamageShare: .2 })[0]; // 79
+  it('uses the displayed 12.0 boundary for carry', () => {
+    const base = games(1, { ...strong, teamDamageShare: .2 })[0];
     expect(rankedMatchForm(base)?.score).toBeCloseTo(79);
-    expect(rankedMatchForm({ ...base, teamDamageShare: .17 })?.tier).toBe('normal');
-    expect(rankedMatchForm({ ...base, teamDamageShare: .18 })?.tier).toBe('carry');
+    expect(rankedMatchForm({ ...base, teamDamageShare: .191 })).toMatchObject({rating: 11.9, tier: 'normal'});
+    expect(rankedMatchForm({ ...base, teamDamageShare: .194 })).toMatchObject({rating: 12, tier: 'carry'});
+  });
+  it('requires both the exact rating average and carry ratio', () => {
+    const sample = (count: number, high: number, low: number) => games(10).map((m,i) =>
+      i < count ? {...m, ...strong, teamDamageShare: high} : {...m, teamDamageShare: low});
+    // 四场 12.0、六场 9.5，恰好达到小代门槛。
+    const small = sample(4, .194, .272);
+    expect(rankedForm(small)).toMatchObject({averageRating: 10.5, carry: 4, label: '小代'});
+    small[9].teamDamageShare = .267;
+    expect(rankedForm(small)).toMatchObject({averageRating: 10.49, label: '本地人'});
+    expect(rankedForm(sample(3, .25, .272))?.label).toBe('本地人');
+    // 七场 14.0、三场 9.0，恰好达到通天代门槛。
+    const elite = sample(7, .25, .247);
+    expect(rankedForm(elite)).toMatchObject({averageRating: 12.5, carry: 7, label: '通天代'});
+    elite[0].teamDamageShare = .247;
+    expect(rankedForm(elite)).toMatchObject({averageRating: 12.49, label: '小代'});
+    expect(rankedForm(sample(6, .35, .272))?.label).toBe('小代');
   });
   it('does not reward dying just to accumulate damage taken', () => {
     const result = rankedMatchForm(games(1, { kills: 2, assists: 8, deaths: 10, teamDamageTakenShare: .5 })[0])!;
