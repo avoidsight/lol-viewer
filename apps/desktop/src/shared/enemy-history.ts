@@ -34,18 +34,19 @@ function teamSummary(match: LiveMatch, side: CopySide): string | undefined {
       .filter(m => { if (seen.has(m.matchId)) return false; seen.add(m.matchId); return true; }).slice(0, 10);
     const name = cleanName(player.championName?.trim() || player.displayName);
     const wins = recent.filter(m => m.win).length;
-    const form = !own && ranked ? rankedForm(recent) : undefined;
+    const form = ranked ? rankedForm(recent) : undefined;
     return { name, recent, wins, form };
   });
   if (!records.some(r => r.recent.length)) return;
-  // 只用内部评分筛选重点对手，文案展示实际场次。
+  // 重点对手按原始分筛选，复制时显示玩家可见的排位均分。
   const evaluated = records.filter(r => r.form).sort((a,b) => b.form!.averageScore - a.form!.averageScore);
   const leaders = !own && evaluated.length >= 3 ? evaluated.filter(r => r.form!.averageScore >= 70).slice(0, 2) : [];
   if (leaders.length === 2 && leaders[0].form!.averageScore - leaders[1].form!.averageScore >= 8) leaders.pop();
   const lines = records.map(record => {
-    const { name, recent, wins } = record;
+    const { name, recent, wins, form } = record;
     if (!recent.length) return name + '暂无数据';
-    return (leaders.includes(record) ? '★' : '') + name + wins + '胜' + (recent.length - wins) + '负';
+    const rating = form ? ` 均${(Math.round(form.averageRating * 10) / 10).toFixed(1)}分` : '';
+    return (leaders.includes(record) ? '★' : '') + name + wins + '胜' + (recent.length - wins) + '负' + rating;
   });
   return (own ? '【队友】' : '【敌方】') + lines.join('｜');
 }

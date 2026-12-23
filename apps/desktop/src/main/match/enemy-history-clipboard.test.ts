@@ -90,10 +90,16 @@ it('manual copies ignore auto opt-out but never cross phases or include self', a
   deps.enabled.mockReturnValue(false);
   deps.identity.mockResolvedValue({ phase: 'ChampSelect', gameId: '123' });
   match.players[0].championName = '本人';
+  match.players[1].championName = '剑姬';
+  match.players[1].matches = Array.from({ length: 5 }, (_, i) => ({
+    ...match.players[0].matches[0], matchId: String(i), queueId: 420, win: true, durationSeconds: 1800,
+    kills: 12, deaths: 2, assists: 16, teamDamageShare: .35, teamDamageTakenShare: .3, killParticipation: .7
+  }));
   expect(await copier.copy(match, undefined, 'enemies')).toBe(false);
   expect(await copier.copy(match, undefined, 'allies')).toBe(true);
   expect(await copier.copy(match, undefined, 'allies')).toBe(true);
-  expect(deps.write.mock.calls[0][0]).not.toMatch(/本人|敌方|分/);
+  expect(deps.write.mock.calls[0][0]).not.toMatch(/本人|敌方/);
+  expect(deps.write.mock.calls[0][0]).toContain('剑姬5胜0负 均15.9分');
   expect(deps.write.mock.calls[0][0].split('｜')).toHaveLength(4);
   deps.identity.mockResolvedValue({ phase: 'Reconnect', gameId: '123' });
   expect(await copier.copy(match, undefined, 'allies')).toBe(false);

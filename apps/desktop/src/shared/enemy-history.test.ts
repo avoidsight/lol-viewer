@@ -16,15 +16,15 @@ function fixture() {
 it('highlights at most two current champions using shared player labels', () => {
   const { match } = fixture();
   const text = enemyHistorySummary(match)!;
-  expect(text).toBe('【敌方】★英雄010胜0负｜★英雄110胜0负｜英雄210胜0负｜英雄310胜0负｜英雄410胜0负');
+  expect(text).toBe('【敌方】★英雄010胜0负 均17.0分｜★英雄110胜0负 均17.0分｜英雄210胜0负 均17.0分｜英雄310胜0负 均17.0分｜英雄410胜0负 均17.0分');
   expect(text).toContain('英雄1'); expect(text).not.toContain('★英雄2');
-  expect(text).not.toMatch(/评分|平均|分/);
+  expect(text).not.toMatch(/CARRY|%/);
 });
-it('summarizes allies with wins and losses only, rejecting incomplete rosters', () => {
+it('summarizes allies with wins, losses and ratings, rejecting incomplete rosters', () => {
   const { match } = fixture();
   const own = { ...match, localTeamId: 200, localPlayerId: match.players.filter(p => p.teamId === 200)[4].playerId };
   expect(alliedHistorySummary({...own, localPlayerId: undefined})).toBeUndefined();
-  expect(alliedHistorySummary(own)).toBe('【队友】英雄010胜0负｜英雄110胜0负｜英雄210胜0负｜英雄310胜0负');
+  expect(alliedHistorySummary(own)).toBe('【队友】英雄010胜0负 均17.0分｜英雄110胜0负 均17.0分｜英雄210胜0负 均17.0分｜英雄310胜0负 均17.0分');
   own.players.find(p => p.teamId === 200)!.matches = [];
   expect(alliedHistorySummary(own)).toContain('英雄0暂无数据');
   expect(alliedHistorySummary({ ...own, players: own.players.slice(0, 1) })).toBeUndefined();
@@ -51,5 +51,20 @@ it('does not force a leader among ordinary records or rate non-ranked games', ()
   expect(enemyHistorySummary(match)).not.toContain('★');
   match.queueId = 450;
   expect(enemyHistorySummary(match)).toContain('【敌方】');
+  expect(enemyHistorySummary(match)).not.toContain('分');
   expect(enemyHistorySummary(match)).not.toContain('★');
+});
+
+it('averages displayed ratings and skips only the players without enough valid games', () => {
+  const { match, enemies } = fixture();
+  // 5 场 17.0、5 场 3.0，均分 10.0。先平均百分制再换算会错误地得到 7.5。
+  enemies[0].matches.slice(5).forEach(m => Object.assign(m, {
+    win: false, kills: 0, assists: 0, teamDamageShare: 0, teamDamageTakenShare: 0, killParticipation: 0
+  }));
+  enemies[1].matches = enemies[1].matches.slice(0, 4);
+  enemies[2].matches.slice(0, 3).forEach(m => { m.teamDamageShare = undefined; });
+  const text = enemyHistorySummary(match)!;
+  expect(text).toContain('英雄05胜5负 均10.0分｜');
+  expect(text).toContain('英雄14胜0负｜');
+  expect(text).toContain('英雄210胜0负｜');
 });
