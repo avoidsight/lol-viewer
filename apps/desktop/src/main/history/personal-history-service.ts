@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { recordDiagnostic } from '../diagnostics/logger';
 import { readHistorySource } from './history-source';
-import { isTransientHistoryError, safeHistoryError } from '../../shared/history-error';
+import { historyErrorReason, isTransientHistoryError, safeHistoryError } from '../../shared/history-error';
 import type { FavoriteChampion, PersonalHistorySnapshot } from '../../shared/domain';
 import { formatRank } from '../../shared/rank';
 import { personalHistorySchema, personalMatchDetailSchema, type PersonalHistoryTarget, type PersonalMatchDetail } from '../../shared/ipc';
@@ -147,6 +147,54 @@ export class PersonalHistoryService {
     }
   }
 
+  // 只补战绩，不请求个人页的段位、静态资源，也不写个人页最近访问记录。
+  async loadForLive(playerId: string, knownPuuid?: string, signal?: AbortSignal) {
+    checkCancelled(signal);
+    let fresh: PersonalHistorySnapshot | null = null;
+    try { fresh = this.cache.getFresh(playerId); }
+    catch { /* 缓存异常时仍可按 ID 在线查询。 */ }
+    if (fresh?.playerId === playerId && fresh.historyDataVersion === PERSONAL_HISTORY_DATA_VERSION
+      && fresh.matches.length && (!knownPuuid || fresh.puuid === knownPuuid)) return fresh.matches;
+
+    let identity: z.infer<typeof targetSummonerSchema> = {};
+    try {
+      const path = `/lol-summoner/v1/summoners/${encodeURIComponent(playerId)}`;
+      identity = targetSummonerSchema.parse(await this.client.get(path, targetSummonerSchema));
+    } catch (error) {
+      // 与点玩家 ID 一样，资料暂缺时可直接用玩家 ID 查战绩。
+      if (['AUTH', 'PRIVACY', 'RATE_LIMIT'].includes(historyErrorReason(error))
+        || (error as {code?: string} | null)?.code === 'MATCH_CANCELLED') throw error;
+    }
+    checkCancelled(signal);
+    if (identity.summonerId !== undefined && String(identity.summonerId) !== playerId)
+      throw new Error('Unexpected summoner identity');
+    return this.readMatches(playerId, identity.puuid, true, signal);
+  }
+
+  private async readMatches(playerId: string, puuid: string | undefined, target: boolean, signal?: AbortSignal) {
+    const lookupId = puuid ?? playerId;
+    const lcuSource = { kind: 'lcu' as const, read: () => {
+      checkCancelled(signal);
+      return this.client.get(
+        target
+          ? `/lol-match-history/v1/products/lol/${encodeURIComponent(lookupId)}/matches?begIndex=0&endIndex=20`
+          : '/lol-match-history/v1/products/lol/current-summoner/matches?begIndex=0&endIndex=20',
+        matchHistoryResponseSchema
+      );
+    } };
+    const sgpSource = puuid && this.sgp ? { kind: 'sgp' as const, read: () => {
+      checkCancelled(signal);
+      return this.sgp!.getHistory(puuid, 20);
+    } } : undefined;
+    const rawHistory = await readHistorySource(target && sgpSource ? sgpSource : lcuSource, target && sgpSource ? lcuSource : sgpSource);
+    checkCancelled(signal);
+    const listedHistory = matchHistoryResponseSchema.parse(rawHistory);
+    const listedGames = [...listedHistory.games]
+      .sort((left, right) => right.gameCreation - left.gameCreation)
+      .slice(0, 20);
+    return adaptMatchHistory({ games: listedGames }, { scope: 'all', limit: 20 });
+  }
+
   private async loadOnce(target?: PersonalHistoryTarget, forceRefresh = false): Promise<PersonalHistorySnapshot> {
     let playerId = target?.playerId;
     try {
@@ -195,20 +243,7 @@ export class PersonalHistoryService {
       } catch {
         // A cache read failure must not prevent an online refresh.
       }
-      const lookupId = puuid ?? playerId!;
-      const lcuSource = { kind: 'lcu' as const, read: () => this.client.get(
-          target
-            ? `/lol-match-history/v1/products/lol/${encodeURIComponent(lookupId)}/matches?begIndex=0&endIndex=20`
-            : '/lol-match-history/v1/products/lol/current-summoner/matches?begIndex=0&endIndex=20',
-          matchHistoryResponseSchema
-        ) };
-      const sgpSource = puuid && this.sgp ? { kind: 'sgp' as const, read: () => this.sgp!.getHistory(puuid!, 20) } : undefined;
-      const rawHistory = await readHistorySource(target && sgpSource ? sgpSource : lcuSource, target && sgpSource ? lcuSource : sgpSource);
-      const listedHistory = matchHistoryResponseSchema.parse(rawHistory);
-      const listedGames = [...listedHistory.games]
-        .sort((left, right) => right.gameCreation - left.gameCreation)
-        .slice(0, 20);
-      const history = adaptMatchHistory({ games: listedGames }, { scope: 'all', limit: 20 });
+      const history = await this.readMatches(playerId, puuid, !!target);
       const rankRequest = target && puuid && this.sgp
         ? this.sgp.getRankedStats(puuid)
         : this.client.get(`/lol-ranked/v1/ranked-stats/${encodeURIComponent(playerId)}`, rankedStatsSchema);

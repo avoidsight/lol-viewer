@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { diagnosticPhase, recordDiagnostic } from '../diagnostics/logger';
+import { diagnosticEvent, diagnosticPhase, recordDiagnostic } from '../diagnostics/logger';
 import type { Diagnostic } from '../../shared/diagnostics';
 import type { Lane, MatchSummary, PlayerDataErrorCode, PlayerSnapshot, QueueScope } from '../../shared/domain';
 import type { LiveMatch, LiveRoster } from '../../shared/ipc';
@@ -9,8 +9,9 @@ import { adaptMatchHistory, describeQueue, matchHistoryResponseSchema } from '..
 import type { SgpClient } from '../sgp/sgp-client';
 import { LcuStaticDataCache, type LcuStaticDataProvider } from '../lcu/static-data-cache';
 import { optionalWithin } from '../lcu/optional-data';
+import type { PersonalHistoryService } from '../history/personal-history-service';
 import { readHistorySource } from '../history/history-source';
-import { historyErrorReason, isTransientHistoryError } from '../../shared/history-error';
+import { historyErrorReason, historyErrorSource, isTransientHistoryError } from '../../shared/history-error';
 
 const participantSchema = z.object({
   summonerId: z.union([z.string(), z.number()]),
@@ -100,6 +101,7 @@ interface LoadedRoster {
 }
 
 export interface MatchServiceOptions {
+  personalHistory?: Pick<PersonalHistoryService, 'loadForLive'>;
   onSnapshot?: (match: LiveMatch) => void;
   sleep?: (milliseconds: number) => Promise<void>;
   cache?: MatchSnapshotCache;
@@ -159,6 +161,7 @@ async function mapLimit<T, R>(items: T[], limit: number, mapper: (item: T) => Pr
 }
 
 export class MatchService {
+  private readonly personalHistory: MatchServiceOptions['personalHistory'];
   private readonly onSnapshot: MatchServiceOptions['onSnapshot'];
   private readonly sleep: (milliseconds: number) => Promise<void>;
   private readonly cache: MatchSnapshotCache | undefined;
@@ -166,6 +169,7 @@ export class MatchService {
   private readonly staticData: LcuStaticDataProvider;
 
   constructor(private readonly client: LcuClient, options: MatchServiceOptions = {}) {
+    this.personalHistory = options.personalHistory;
     this.onSnapshot = options.onSnapshot;
     this.sleep = options.sleep ?? ((milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds)));
     this.cache = options.cache;
@@ -270,7 +274,7 @@ export class MatchService {
         }), signal) : Promise.resolve(undefined);
       checkCancelled(signal);
       if (!cached && !hiddenIdentity) {
-        let historySource: 'lcu' | 'sgp' = playerPuuid && this.sgp ? 'sgp' : 'lcu';
+        const historySource: 'lcu' | 'sgp' = playerPuuid && this.sgp ? 'sgp' : 'lcu';
         try {
           const lcuSource = { kind: 'lcu' as const, read: () => this.getHistoryWithRetry(lookupId, isLocalPlayer, signal) };
           let rawHistory: unknown;
@@ -282,9 +286,25 @@ export class MatchService {
           matches = adaptMatchHistory(rawHistory, { scope: 'all', limit: 20 });
         } catch (error) {
           checkCancelled(signal);
-          matches = null;
-          diagnostic = recordDiagnostic('live.player', error, { source: historySource });
-          historyErrorCode = classifyHistoryError(error, historySource);
+          const reason = historyErrorReason(error);
+          const canRecover = base.playerId && base.playerId !== '0' && !base.playerId.startsWith('-')
+            && !['AUTH', 'PRIVACY', 'RATE_LIMIT'].includes(reason)
+            && (error as { code?: string } | null)?.code !== 'MATCH_CANCELLED';
+          let failure = error;
+          if (canRecover && this.personalHistory) {
+            diagnosticEvent('history.fallback');
+            try {
+              matches = await this.personalHistory.loadForLive(base.playerId, playerPuuid, signal);
+            } catch (fallbackError) {
+              failure = fallbackError;
+            }
+            checkCancelled(signal);
+          }
+          if (matches === null) {
+            const source = historyErrorSource(failure) ?? historySource;
+            diagnostic = recordDiagnostic('live.player', failure, { source });
+            historyErrorCode = classifyHistoryError(failure, historySource);
+          }
         }
       }
       if (hiddenIdentity) { matches = null; historyErrorCode = 'PRIVACY_RESTRICTED'; }

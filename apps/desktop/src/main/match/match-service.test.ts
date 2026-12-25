@@ -1,3 +1,4 @@
+import { PersonalHistoryService } from '../history/personal-history-service';
 import { describe, expect, it, vi } from 'vitest';
 import type { LcuClient } from '../lcu/http-client';
 import type { PlayerSnapshot } from '../../shared/domain';
@@ -851,5 +852,57 @@ describe('MatchService', () => {
     expect(result.players.every((player) => player.status === 'ready')).toBe(true);
     expect(result.players[0].matches).toHaveLength(1);
     expect(updated).toHaveLength(10);
+  });
+});
+
+describe('对战战绩按玩家 ID 补查', () => {
+  function setup(error: Error, resolve = async () => ({ summonerId: '5', puuid: 'fresh-5' })) {
+    const roster = participants.map(p => ({ ...p, puuid: 'roster-' + p.summonerId }));
+    const get = vi.fn(async (path: string) => {
+      if (path === '/lol-gameflow/v1/session') return { gameData: { teamOne: roster.slice(0,5), teamTwo: roster.slice(5), queueId: 420 } };
+      if (path === '/lol-summoner/v1/summoners/5') return resolve();
+      if (path.includes('/roster-5/matches?')) throw error;
+      if (path.includes('/matches?')) return history;
+      throw new Error('optional data unavailable');
+    });
+    const client = { get } as LcuClient;
+    const cache = { getFresh: vi.fn(), getLatest: vi.fn(), put: vi.fn() };
+    const personalHistory = new PersonalHistoryService(client, cache);
+    const fallback = vi.spyOn(personalHistory, 'loadForLive');
+    const service = new MatchService(client, { personalHistory, sleep: async () => {} });
+    return { service, get, cache, fallback };
+  }
+
+  it('仅补查失败玩家，沿用本局阵营及英雄，成功后正常推送', async () => {
+    const { service, get, cache, fallback } = setup(new Error('timeout'));
+    const update = vi.fn();
+    const match = await service.loadLiveMatch('all', update);
+    expect(fallback).toHaveBeenCalledOnce();
+    expect(fallback).toHaveBeenCalledWith('5', 'roster-5', undefined);
+    expect(get.mock.calls.filter(([path]) => path.includes('/fresh-5/matches?'))).toHaveLength(1);
+    expect(match.players[4]).toMatchObject({playerId: '5', championId: 5, teamId: 100, wins: 1, sampleSize: 1, status: 'ready'});
+    expect(update).toHaveBeenCalledTimes(10);
+    expect(match.players.every(p => p.status === 'ready' && !p.diagnostic)).toBe(true);
+    expect(cache.put).not.toHaveBeenCalled();
+  });
+  it.each(['LCU_AUTH','SGP_PRIVACY','RATE_LIMIT'])('不补查 %s', async code => {
+    const {service, fallback} = setup(Object.assign(new Error(code === 'RATE_LIMIT' ? 'status 429' : code), {code}));
+    const result = await service.loadLiveMatch('all', vi.fn());
+    expect(fallback).not.toHaveBeenCalled();
+    expect(result.players[4].status).toBe('unavailable');
+  });
+  it('取消后不使用迟到的身份继续查询', async () => {
+    const abort = new AbortController();
+    const { service, get } = setup(new Error('offline'), async () => {
+      abort.abort();
+      return {summonerId:'5', puuid:'fresh-5'};
+    });
+    await expect(service.loadLiveMatch('all', vi.fn(), abort.signal)).rejects.toMatchObject({code:'MATCH_CANCELLED'});
+    expect(get.mock.calls.some(([path]) => path.includes('fresh-5'))).toBe(false);
+  });
+  it('身份不匹配时不把他人战绩写到当前玩家', async () => {
+    const {service} = setup(new Error('offline'), async () => ({summonerId:'6', puuid:'other'}));
+    const result = await service.loadLiveMatch('all', vi.fn());
+    expect(result.players.filter(p => p.status === 'unavailable').map(p => p.playerId)).toEqual(['5']);
   });
 });

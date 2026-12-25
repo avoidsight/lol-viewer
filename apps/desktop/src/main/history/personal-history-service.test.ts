@@ -568,3 +568,20 @@ describe('PersonalHistoryService', () => {
     expect(result.matches).toHaveLength(1);
   });
 });
+
+it('对战复用同一玩家的有效个人战绩，过期后按 ID 查询且不写个人页缓存', async () => {
+  const get = vi.fn(async (path: string) => {
+    if (path.endsWith('/summoners/7')) return {summonerId: 7, puuid: 'p7'};
+    if (path.includes('/p7/matches?')) return {games: [game(0)]};
+    throw new Error('unexpected');
+  });
+  const {service, cache} = createService(get as LcuClient['get']);
+  const snapshot = await service.load({playerId: '7', puuid: 'p7', displayName: 'Player', profileIconId: 1});
+  get.mockClear();
+  expect(await service.loadForLive('7', 'p7')).toEqual(snapshot.matches);
+  expect(get).not.toHaveBeenCalled();
+  cache.put(snapshot, Date.now() - 16 * 60_000);
+  expect(await service.loadForLive('7', 'p7')).toEqual(snapshot.matches);
+  expect(get).toHaveBeenCalledTimes(2);
+  expect(cache.getFresh('7')).toBeNull();
+});

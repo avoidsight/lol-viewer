@@ -259,6 +259,7 @@ void app.whenReady().then(() => {
         ? createOptionalSgpClient(lcu, connection.rsoPlatformId)
         : undefined;
       const match = await new MatchService(lcu, { cache, staticData, ...(sgp ? { sgp } : {}),
+        personalHistory: new PersonalHistoryService(lcu, personalHistoryCache, sgp, staticData),
         onSnapshot: snapshot => { if (!signal.aborted) clipboardMatch = snapshot; }
       }).loadLiveMatch(scope, onPlayer, signal);
       gameInput?.observe(match, signal);
