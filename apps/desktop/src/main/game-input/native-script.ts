@@ -1,6 +1,7 @@
 // Fixed source only; player text travels over stdin and is never interpolated as code.
 export const nativeScript = String.raw`
 $ErrorActionPreference = 'Stop'
+$failure = 10
 try {
 Add-Type -TypeDefinition @'
 using System;
@@ -25,20 +26,23 @@ public static class RadarInput {
    GetWindowThreadProcessId(current, out id);
    return current == window && id == processId && !Held(0x1b);
  }
- public static bool Capture() {
+ public static bool Capture(uint testPid) {
    window = GetForegroundWindow(); GetWindowThreadProcessId(window, out processId);
    if (window == IntPtr.Zero || processId == 0) return false;
+   if (testPid != 0) return processId == testPid;
    using (var p = Process.GetProcessById((int)processId)) {
      return String.Equals(System.IO.Path.GetFileName(p.MainModule.FileName), "League of Legends.exe", StringComparison.OrdinalIgnoreCase);
    }
  }
- public static void Type(string text) {
+ public static int Type(string text) {
    if (String.IsNullOrWhiteSpace(text) || text.Length > 180 || text.TrimStart().StartsWith("/")) throw new Exception();
    foreach (char c in text) if (Char.IsControl(c) || Char.GetUnicodeCategory(c) == System.Globalization.UnicodeCategory.Format || c == '\u2028' || c == '\u2029') throw new Exception();
    var clock = Stopwatch.StartNew();
-   while (Modifiers()) { if (!Focused() || clock.ElapsedMilliseconds > 1000) throw new Exception(); Thread.Sleep(10); }
+   while (Modifiers()) { if (!Focused()) return 13; if (clock.ElapsedMilliseconds > 1000) return 14; Thread.Sleep(10); }
    for (int i=0; i<text.Length; i++) {
-     if (!Focused() || Modifiers() || clock.ElapsedMilliseconds > 4000) throw new Exception();
+     if (!Focused()) return 13;
+     if (Modifiers()) return 14;
+     if (clock.ElapsedMilliseconds > 4000) return 16;
      int units = Char.IsHighSurrogate(text[i]) && i+1<text.Length && Char.IsLowSurrogate(text[i+1]) ? 2 : 1;
      if (Char.IsSurrogate(text[i]) && units == 1) throw new Exception();
      var inputs = new INPUT[units*2];
@@ -46,18 +50,21 @@ public static class RadarInput {
        inputs[j*2].type=1; inputs[j*2].data.keyboard.scan=text[i+j]; inputs[j*2].data.keyboard.flags=4;
        inputs[j*2+1]=inputs[j*2]; inputs[j*2+1].data.keyboard.flags=4|2;
      }
-     if (SendInput((uint)inputs.Length, inputs, Marshal.SizeOf(typeof(INPUT))) != inputs.Length) throw new Exception();
+     if (SendInput((uint)inputs.Length, inputs, Marshal.SizeOf(typeof(INPUT))) != inputs.Length) return 15;
      i+=units-1; Thread.Sleep(5);
    }
+   return 0;
  }
 }
 '@
-if (-not [RadarInput]::Capture()) { exit 2 }
+$failure = 11
+if (-not [RadarInput]::Capture(__TEST_PID__)) { exit 2 }
 [Console]::Out.WriteLine('READY')
+$failure = 3
 $line = [Console]::ReadLine()
 if ($null -eq $line -or $line.Length -gt 1024) { exit 3 }
 $text = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($line))
-[RadarInput]::Type($text)
-exit 0
-} catch { exit 4 }
+$result = [RadarInput]::Type($text)
+exit $result
+} catch { exit $failure }
 `;

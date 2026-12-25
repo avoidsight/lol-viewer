@@ -1,3 +1,4 @@
+import { diagnosticEvent } from '../diagnostics/logger';
 import { enemyHistorySummary } from '../../shared/enemy-history';
 import type { GameflowSessionIdentity, LiveMatch } from '../../shared/ipc';
 
@@ -40,20 +41,29 @@ export class GameInputController {
   }
   private now(): number { return this.deps.now?.() ?? Date.now(); }
   async trigger(): Promise<void> {
-    if (!this.enabled || this.active || this.now() - this.lastAttempt < 3000) return;
+    if (!this.enabled) return;
+    if (this.active) return diagnosticEvent('input.busy');
+    if (this.now() - this.lastAttempt < 3000) return diagnosticEvent('input.cooldown');
     this.lastAttempt = this.now();
     const summary = this.summary;
     if (!summary?.text || this.now() - summary.at > 2 * 60 * 60_000) {
+      diagnosticEvent(summary?.text ? 'input.expired' : 'input.noSummary');
       this.deps.notify('请先在对战页加载本局战绩。'); return;
     }
     const epoch = this.epoch;
     const abort = new AbortController();
     this.active = abort;
-    const timeout = setTimeout(() => abort.abort(), 12_000);
+    const timeout = setTimeout(() => { diagnosticEvent('input.timeout'); abort.abort(); }, 12_000);
     const validate = async () => {
-      const identity = await this.deps.identity();
-      return this.enabled && !abort.signal.aborted && this.epoch === epoch && this.summary?.gameId === summary.gameId
-        && identity.connected !== false && identity.gameId === summary.gameId && identity.phase === 'InProgress';
+      try {
+        const identity = await this.deps.identity();
+        if (!this.enabled || abort.signal.aborted || this.epoch !== epoch) return false;
+        if (identity.connected === false) diagnosticEvent('input.disconnected');
+        else if (this.summary?.gameId !== summary.gameId || identity.gameId !== summary.gameId) diagnosticEvent('input.changed');
+        else if (identity.phase !== 'InProgress') diagnosticEvent('input.phase');
+        else return true;
+      } catch { diagnosticEvent('input.identityFailed'); }
+      return false;
     };
     try {
       if (!await validate()) { this.deps.notify('当前对局不可填入，请重新加载本局战绩。'); return; }

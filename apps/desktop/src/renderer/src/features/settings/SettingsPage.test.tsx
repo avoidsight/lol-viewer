@@ -32,3 +32,16 @@ describe('SettingsPage', () => {
     expect(onAutoAcceptChange).toHaveBeenCalledWith(true);
   });
 });
+
+it('focuses an empty test field and shows a missing shortcut without simulating text', async () => {
+  const inputTest = vi.fn().mockResolvedValue('noShortcut');
+  window.lolViewer = { inputTest } as unknown as LolViewerApi;
+  render(<SettingsPage settings={{ autoOpenLiveMatch: true, autoAcceptReadyCheck: false, showLaneDifferences: true, gameTextInput: true }}
+    message="" onAutoOpenChange={vi.fn()} onAutoAcceptChange={vi.fn()} onClearCache={vi.fn()} />);
+  fireEvent.click(screen.getByRole('button', { name: '开始测试' }));
+  const field = screen.getByRole('textbox', { name: '测试输入框' });
+  expect(field).toHaveFocus();
+  expect(inputTest).toHaveBeenCalledWith('arm');
+  expect(await screen.findByText(/未检测到快捷键/)).toBeVisible();
+  expect(field).toHaveValue('');
+});

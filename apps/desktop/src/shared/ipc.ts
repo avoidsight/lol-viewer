@@ -247,6 +247,7 @@ export type LiveRoster = z.infer<typeof liveRosterSchema>;
 export interface LolViewerApi {
   getPersonalMatchDetail?: (matchId: string, target: PersonalHistoryTarget, requestId: number) => Promise<PersonalMatchDetail | null>;
   cancelPersonalMatchDetail?: (requestId: number) => Promise<void>;
+  inputTest?: (action: 'arm' | 'cancel') => Promise<import('./input-test').InputTestResult>;
   exportDiagnostics?: () => Promise<import('./diagnostics').DiagnosticExportResult>;
   onLiveDiagnostic?: (callback: (diagnostic: import('./diagnostics').Diagnostic, generation: number) => void) => () => void;
   checkUpdate?: () => Promise<import('./updates').AvailableUpdate | null>;

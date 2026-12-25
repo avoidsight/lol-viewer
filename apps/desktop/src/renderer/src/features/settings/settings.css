@@ -18,3 +18,6 @@
 .settings-page__version span { color:#aebdce; font-variant-numeric:tabular-nums; }
 .settings-row button { flex-shrink:0; }
 .settings-row button:disabled { opacity:.55; cursor:wait; }
+.settings-input-test { display: flex; align-items: center; gap: 10px; }
+.settings-input-test input { width: 144px; padding: 8px 10px; border: 1px solid var(--ui-border); border-radius: 6px; color: var(--ui-text); background: var(--ui-page-bg); }
+.settings-input-test input:focus { outline: 2px solid var(--ui-accent); }

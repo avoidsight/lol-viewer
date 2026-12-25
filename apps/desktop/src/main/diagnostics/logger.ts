@@ -6,7 +6,14 @@ import { diagnosticFromError, diagnosticMarker, type Diagnostic } from '../../sh
 import { historyErrorReason, historyErrorSource, historyErrorStatus } from '../../shared/history-error';
 
 const operations = ['startup', 'phase', 'lcu.session', 'lcu.selection', 'lcu.summoner', 'lcu.history', 'lcu.detail', 'lcu.rank', 'lcu.token', 'lcu.assets', 'lcu.other',
-  'sgp.history', 'sgp.rank', 'live.load', 'live.roster', 'live.player', 'history.load', 'history.detail', 'history.parse', 'history.cache', 'history.fallback', 'export'] as const;
+  'sgp.history', 'sgp.rank', 'live.load', 'live.roster', 'live.player', 'history.load', 'history.detail', 'history.parse', 'history.cache', 'history.fallback', 'export',
+  'input.disabled', 'input.unsupported', 'input.conflict', 'input.registered', 'input.hotkey', 'input.busy', 'input.cooldown',
+  'input.noSummary', 'input.expired', 'input.disconnected', 'input.changed', 'input.phase', 'input.identityFailed', 'input.timeout',
+  'input.test.armed', 'input.test.noShortcut', 'input.test.cancelled', 'input.test.received', 'input.test.missing',
+  'input.helper.start', 'input.helper.ready', 'input.helper.sent', 'input.helper.timeout', 'input.helper.cancelled',
+  'input.helper.spawnFailed', 'input.helper.pipeFailed', 'input.helper.invalid', 'input.helper.stale', 'input.helper.failed',
+  'input.helper.compile', 'input.helper.foreground', 'input.helper.capture', 'input.helper.data', 'input.helper.focusLost',
+  'input.helper.keysHeld', 'input.helper.sendFailed', 'input.helper.sendTimeout'] as const;
 export type DiagnosticOperation = typeof operations[number];
 const phases = new Set(['None', 'Lobby', 'Matchmaking', 'ReadyCheck', 'ChampSelect', 'GameStart', 'InProgress', 'Reconnect', 'WaitingForStats', 'PreEndOfGame', 'EndOfGame', 'TerminatedInError']);
 const fields = new Set(('games gameData gameId gameCreation gameDuration queue queueId id phase teamOne teamTwo myTeam theirTeam participants participantIdentities participantId player stats win kills deaths assists championId summonerId summonerName puuid displayName gameName tagLine playerAlias profileIconId selectedPosition assignedPosition teamId localPlayerCellId cellId isLocalPlayer queues queueType tier division rank leaguePoints json totalDamageDealtToChampions totalDamageTaken goldEarned totalMinionsKilled neutralMinionsKilled item0 item1 item2 item3 item4 item5 item6 spell1Id spell2Id summoner1Id summoner2Id timeline lane accessToken').split(' '));

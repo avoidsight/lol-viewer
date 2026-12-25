@@ -1,6 +1,42 @@
 import type { AppSettings } from '../../../../shared/ipc';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import './settings.css';
+
+const testMessages = {
+  received: '测试通过，已收到完整文字。',
+  missing: '未收到完整文字，请导出日志排查。',
+  noShortcut: '未检测到快捷键，请检查按键是否被占用。',
+  cancelled: '测试已取消。',
+  failed: '填入失败，请导出日志排查。'
+};
+
+function InputTestRow() {
+  const field = useRef<HTMLInputElement>(null);
+  const [message, setMessage] = useState('无需进入游戏。');
+  const [running, setRunning] = useState(false);
+  const cancel = () => { void window.lolViewer?.inputTest?.('cancel').catch(() => {}); };
+  useEffect(() => cancel, []);
+  async function start() {
+    if (!field.current || running) return;
+    field.current.value = '';
+    field.current.focus();
+    setRunning(true);
+    setMessage('请在 10 秒内按下 Ctrl + Alt + V 并松开。');
+    try {
+      const result = await window.lolViewer?.inputTest?.('arm');
+      setMessage(testMessages[result ?? 'failed']);
+    } catch { setMessage(testMessages.failed); }
+    finally { setRunning(false); }
+  }
+  return <div className="settings-row">
+    <span><strong>输入测试</strong><small aria-live="polite">{message}</small></span>
+    <div className="settings-input-test">
+      <input id="game-input-test" aria-label="测试输入框" ref={field} readOnly={!running}
+        onPaste={event => event.preventDefault()} onBlur={() => { if (running) cancel(); }} />
+      <button type="button" disabled={running} onClick={() => void start()}>{running ? '测试中…' : '开始测试'}</button>
+    </div>
+  </div>;
+}
 
 function SettingSwitch({
   title,
@@ -58,6 +94,7 @@ export default function SettingsPage({
       <SettingSwitch title="自动接受匹配" checked={settings.autoAcceptReadyCheck} onChange={onAutoAcceptChange} />
       <SettingSwitch title="自动复制战绩" description="选人时复制队友战绩，进入游戏后复制敌方战绩。各覆盖剪贴板一次。" checked={settings.autoCopyEnemyHistory === true} onChange={onAutoCopyEnemyHistoryChange ?? (() => {})} />
       <SettingSwitch title="游戏内填入战绩（实验）" description="先在对战页加载战绩，再在游戏内按 Enter 打开聊天框，按 Ctrl + Alt + V 填入后自行发送。仅 Windows；切出游戏可中止。" checked={settings.gameTextInput === true} onChange={onGameTextInputChange ?? (() => {})} />
+      {settings.gameTextInput && <InputTestRow />}
     </section>
     <section className="settings-page__section" aria-labelledby="maintenance-settings"><h2 id="maintenance-settings">本地维护</h2><div className="settings-row"><span><strong>清理缓存</strong><small>清除本地战绩缓存，不影响游戏战绩。</small></span><button type="button" onClick={onClearCache}>清理缓存</button></div>
       <div className="settings-row"><span><strong>诊断日志</strong><small>仅本地保存最近 7 天，最多约 3 MB。不含玩家信息或令牌，不自动上传。</small></span><button type="button" disabled={exporting} onClick={() => void exportLogs()}>{exporting ? '正在导出…' : '导出日志'}</button></div>

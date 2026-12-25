@@ -9,9 +9,12 @@ import { DonationService } from './donation/service';
 import { createDeviceIdProvider } from './feedback/device-id';
 import { FeedbackService, feedbackEndpoint } from './feedback/feedback-service';
 import Database from 'better-sqlite3';
-import { app, BrowserWindow, protocol, powerMonitor, clipboard, shell, globalShortcut, Notification } from 'electron';
+import { InputTest } from './game-input/input-test';
+import { INPUT_TEST, TEST_TEXT } from '../shared/input-test';
+import { assertAuthorizedRenderer } from './ipc/authorization';
+import { app, ipcMain, BrowserWindow, protocol, powerMonitor, clipboard, shell, globalShortcut, Notification } from 'electron';
 import { UpdateService } from './updates/service';
-import { DiagnosticLogger, setDiagnosticLogger } from './diagnostics/logger';
+import { diagnosticEvent, DiagnosticLogger, setDiagnosticLogger } from './diagnostics/logger';
 import { registerDiagnosticsIpc } from './ipc/register-diagnostics-ipc';
 import { registerUpdateIpc } from './ipc/register-update-ipc';
 import { EnemyHistoryClipboard } from './match/enemy-history-clipboard';
@@ -218,19 +221,52 @@ void app.whenReady().then(() => {
     if (Notification.isSupported()) new Notification({ title: '峡谷雷达', body, silent: true }).show();
   };
   gameInput = new GameInputController({ identity: readIdentity, type: typeWithWindowsHelper, notify: notifyInput });
+  const inputTest = new InputTest();
+  app.once('before-quit', () => inputTest.cancel());
+  ipcMain.handle(INPUT_TEST, async (event, action: unknown) => {
+    assertAuthorizedRenderer(event);
+    const win = BrowserWindow.fromWebContents(event.sender);
+    if (action === 'cancel') { inputTest.cancel(); return 'cancelled'; }
+    if (action !== 'arm' || !win?.isFocused() || !settingsService.get().gameTextInput
+      || !globalShortcut.isRegistered(GAME_INPUT_SHORTCUT)) return 'failed';
+    const cancel = () => inputTest.cancel();
+    win.once('blur', cancel);
+    win.once('closed', cancel);
+    try {
+      // 只检查指定测试框，主进程不读取用户输入的内容。
+      return await inputTest.arm(async checkValue => {
+        if (win.isDestroyed() || !win.isFocused()) return false;
+        const expected = JSON.stringify(checkValue ? TEST_TEXT : '');
+        return event.sender.executeJavaScript(
+          `document.activeElement?.id === 'game-input-test' && document.activeElement.value === ${expected}`
+        );
+      });
+    } finally {
+      win.off('blur', cancel);
+      win.off('closed', cancel);
+    }
+  });
   function configureGameInput(enabled: boolean): void {
     if (!enabled) {
+      inputTest.cancel();
+      diagnosticEvent('input.disabled');
       globalShortcut.unregister(GAME_INPUT_SHORTCUT);
       gameInput?.setEnabled(false);
       return;
     }
     if (process.platform !== 'win32' || fixtureMode || process.env.LOL_VIEWER_DISABLE_GAME_INPUT === '1') {
+      diagnosticEvent('input.unsupported');
       throw new Error('Game input is unavailable');
     }
     if (!globalShortcut.isRegistered(GAME_INPUT_SHORTCUT)
-      && !globalShortcut.register(GAME_INPUT_SHORTCUT, () => { void gameInput?.trigger(); })) {
+      && !globalShortcut.register(GAME_INPUT_SHORTCUT, () => {
+        diagnosticEvent('input.hotkey');
+        if (!inputTest.trigger()) void gameInput?.trigger();
+      })) {
+      diagnosticEvent('input.conflict');
       throw new Error('Game input shortcut is unavailable');
     }
+    diagnosticEvent('input.registered');
     gameInput?.setEnabled(true);
   }
   if (settingsService.get().gameTextInput === true) {

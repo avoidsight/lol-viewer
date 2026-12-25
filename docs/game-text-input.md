@@ -30,3 +30,15 @@
 - 代码回滚：对本功能独立提交执行 `git revert <功能提交号>`，重新打 Windows 包安装。不要 reset 或恢复旧数据库。
 - 数据库迁移 7 仅增加默认 0 的 `game_text_input` 列；旧版使用明确列名读写、忽略更高迁移版本，保留新列即可。无需删除列或恢复缓存，避免丢失之后的数据。回退前先关闭开关，避免未来再次升级时恢复此前开启值。
 - 基线：开始实现时 cd44c64；期间另一任务提交了玩家搜索布局 66193ce / bd5576d。回滚仅 revert 本功能提交，保留这两个布局提交。
+
+## 输入测试和日志
+
+在 Windows 开启「游戏内填入战绩（实验）」，点「开始测试」，10 秒内按下并松开 Ctrl + Alt + V。测试只向当前峡谷雷达窗口的测试框填入固定文字「峡谷雷达123」，无需加载战绩。失焦取消。随后加载本局战绩，在游戏内打开空聊天框再试一次，回到设置导出日志。
+
+按时间查看以 `input.` 开头的事件。输入诊断只记录固定事件名，不记录战绩、输入内容、窗口标题或玩家标识。
+
+- `registered` 表示注册成功，`conflict` 表示注册失败。只有收到快捷键才有 `hotkey`。测试等待超时会有 `test.noShortcut`。
+- 游戏内出现 `noSummary`、`expired`、`phase` 或 `changed` 时，检查本局战绩是否已加载、对局是否进行中。
+- `helper.start` 到 `helper.ready` 之间可能出现启动失败、编译失败、前台进程不匹配或无法检查进程，分别对应 `spawnFailed`、`compile`、`foreground`、`capture`。
+- `helper.focusLost` 包括切窗或按 Esc，`helper.keysHeld` 表示按键未松开，`helper.sendFailed` 表示 Windows 未接受全部输入事件。
+- `helper.sent` 只表示 Windows 接受了按键。测试框会进一步校验完整文字并记录 `test.received` 或 `test.missing`。游戏聊天框需要玩家目视确认，程序不读取聊天内容。

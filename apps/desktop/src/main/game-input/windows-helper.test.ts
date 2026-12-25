@@ -40,3 +40,21 @@ describe('Windows helper transport', () => {
     expect(write).not.toHaveBeenCalled(); expect(p.kill).toHaveBeenCalledOnce();
   });
 });
+
+it.each(['game', 'self'] as const)('restricts the native target and logs SendInput failure for %s', async target => {
+  const logger = await import('../diagnostics/logger');
+  const log = vi.spyOn(logger, 'diagnosticEvent');
+  const p = child();
+  const task = runHelper('private text', new AbortController().signal, async () => true, spawnMock, target);
+  const script = Buffer.from(spawnMock.mock.calls.at(-1)?.[1].at(-1), 'base64').toString('utf16le');
+  expect(script).toContain('[RadarInput]::Capture(' + (target === 'game' ? 0 : process.pid) + ')');
+  expect(script).toContain('League of Legends.exe');
+  p.stdout.write('READY\n');
+  await Promise.resolve();
+  p.exitCode = 15;
+  p.emit('close', 15);
+  await expect(task).rejects.toThrow('input interrupted');
+  expect(log).toHaveBeenCalledWith('input.helper.sendFailed');
+  expect(JSON.stringify(log.mock.calls)).not.toContain('private text');
+  log.mockRestore();
+});

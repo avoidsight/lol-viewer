@@ -1,3 +1,4 @@
+import { INPUT_TEST } from '../shared/input-test';
 import { contextBridge, ipcRenderer } from 'electron';
 import { z } from 'zod';
 import { DIAGNOSTICS_EXPORT, LIVE_DIAGNOSTIC, diagnosticExportSchema, liveDiagnosticEventSchema, type Diagnostic } from '../shared/diagnostics';
@@ -58,6 +59,7 @@ const api: LolViewerApi = Object.freeze({
   cancelPersonalMatchDetail: async (requestId: number) => {
     await ipcRenderer.invoke(PERSONAL_MATCH_DETAIL_CANCEL_CHANNEL, z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).parse(requestId));
   },
+  inputTest: (action: 'arm' | 'cancel') => ipcRenderer.invoke(INPUT_TEST, action),
   exportDiagnostics: async () => diagnosticExportSchema.parse(await ipcRenderer.invoke(DIAGNOSTICS_EXPORT)),
   onLiveDiagnostic: (callback: (diagnostic: Diagnostic, generation: number) => void) => {
     const handler = (_event: Electron.IpcRendererEvent, input: unknown) => {
